@@ -1,0 +1,27 @@
+node_modules/
+.expo/
+dist/
+web-build/
+# Generated native projects (Expo CNG) - regenerate with `expo prebuild`
+/android
+/ios
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+coverage/
+*.log
+.DS_Store
