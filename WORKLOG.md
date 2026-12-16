@@ -57,3 +57,36 @@ Approved by owner: Supabase Auth, Expo Router + dependency list, temporary packa
 
 **External setup still required (not done by me)**: Supabase dev project, Expo account/EAS project, real package ID, app icon/splash.
 **Next**: Phase 2 (schema hardening + storage policies + two-user/two-agent RLS tests against real Postgres).
+
+## 2026-12-12 — Phase 1 published to GitHub
+
+Pushed 64 files (commit 6dcfd7e) to the private repo banerjeesayantan/mAA using a one-off fine-grained token passed only as an HTTP header (not stored in git config, files or remote URL). The token was pasted into the chat and must be deleted by the owner on GitHub. The GitHub connector in this environment is read-only for this repo (writes return 403), so future pushes need a fresh short-lived token or a patch.
+
+## 2026-12-12 — Phase 2: schema hardening, storage policy, RLS test suite
+
+**Created**
+
+- supabase/migrations/0002_hardening_and_isolation.sql, 0003_private_storage_bucket.sql (0001 untouched; forward migrations).
+- supabase/tests/support/{00_supabase_shim,01_test_helpers}.sql (test-only; shim refuses to run if auth/storage schemas exist).
+- supabase/tests/database/01..05_*.test.sql (pgTAP), scripts/db-test.sh, `npm run db:test`.
+- docs/15_PHASE2_DATABASE_SECURITY.md; rewrote supabase/STORAGE_POLICIES.md; appended ADR to docs/05_DATABASE_AND_RLS.md.
+- Removed redundant app.json (app.config.ts is the single config; `expo config` verified).
+
+**Environment I had to set up (sandbox only):** PostgreSQL 16.16, pgvector 0.6.0, pgTAP 1.3 + pg_prove via apt. Not Supabase-managed Postgres.
+
+**Verified (actual results)**
+
+- scripts/db-test.sh: migrations 0001-0003 apply; 0002 and 0003 re-apply cleanly; 5 suites, 427 assertions, all pass. (63 grants/structure, 109 read isolation, 122 write isolation, 101 integrity, 32 storage.)
+- Mutation check: 10 deliberate security weakenings, 10 caught. One first attempt was "missed" only because my mutation SQL had a wrong parameter name; redone correctly and caught.
+- npm run check (format, lint, tsc, jest): exit 0, 67 tests. (Phase 1 code unchanged.)
+
+**Problems found while building (all in my own work, fixed)**
+
+- Re-running 0002 failed: it dropped unique constraints that foreign keys depend on. Now added only when missing.
+- Two of my test constructs were invalid (data-modifying WITH inside a scalar subquery; SET ROLE tested from a superuser session, which silently ran later checks as superuser). Replaced with an affected_rows helper and structural role-membership checks.
+- No defects in the final schema were revealed by the suites beyond the above; the evidence of the suites' discriminating power is the mutation run, not first-run failures.
+
+**NOT verified**: a real Supabase project (managed Postgres, PostgREST, Storage API, signed URLs, Realtime); policy performance at scale. See docs/15.
+**Decisions/open items for owner**: consent records cascade-delete with an agent (legal retention?); audit events lose agent link on delete; Postgres 15+ required.
+**External setup still required**: Supabase development project to run `supabase db push` and `supabase test db`; fresh GitHub token to push Phase 2.
+**Next**: Phase 3 (authentication) or, if you prefer, first apply Phase 2 to a real Supabase dev project and run the suite there.

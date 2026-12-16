@@ -49,3 +49,17 @@ The companion migration file `../supabase/migrations/0001_core_schema.sql` creat
 ## Important
 
 The supplied SQL intentionally avoids creating a broad public policy. Before launch, run adversarial tests using two users and at least two agents per user.
+
+## Phase 2 decisions (architecture decision record)
+
+Implemented by `supabase/migrations/0002_hardening_and_isolation.sql` and `0003_private_storage_bucket.sql`. Details and test evidence: `docs/15_PHASE2_DATABASE_SECURITY.md`.
+
+1. **Persona and voice are columns of `agent_settings`, not separate tables.** `agent_personas` and `agent_voice_profiles` listed above are intentionally not created: they are 1:1 with the agent, always loaded together, and jsonb with size and content constraints is sufficient. Revisit if versioned persona history is required.
+2. **Created as real tables:** `agent_permissions` (absence of a row means not granted), `guardian_settings`, `agent_memory_sources`, `agent_training_results`, `agent_knowledge_version_memories`.
+3. **Client write surface is four columns:** `profiles.display_name` and `agent_settings.language_code`, `persona_config`, `voice_config`. All other writes go through Edge Functions with the service role. `safety_config`, guardian settings, permissions and ownership are never client-writable.
+4. **Composite foreign keys** `(child_id, agent_id) -> parent(id, agent_id)` make cross-agent links impossible at the database level.
+5. **Authorization helper lives in schema `private`** (not exposed through the API). Agents in `deletion_pending` are unreachable by clients; the agent row itself stays visible so the app can show progress.
+6. **Voice cloning is blocked by a CHECK constraint** until consent/authority and legal review exist (docs/09).
+7. **Embedding model and dimension are data** (`embedding_model`, `embedding_dims`). The HNSW index is deliberately deferred to Phase 7, once the model is chosen, because pgvector cannot index an unconstrained column.
+8. **Published knowledge versions are immutable snapshots:** one published version per agent, only approved memories can enter a version, and a non-building version cannot be changed. Deleting a memory still removes it from every snapshot (privacy deletion wins over immutability).
+9. **Storage:** clients have no direct access to `agent-private`; see `supabase/STORAGE_POLICIES.md`.
