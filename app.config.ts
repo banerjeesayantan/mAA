@@ -12,6 +12,8 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   android: {
     package: ANDROID_PACKAGE,
+    // Session files must never be copied into device/cloud backups.
+    allowBackup: false,
     // Camera and microphone must never be requested silently (MASTER_RULES 5).
     // Expo's defaults can add these; block them until the user-initiated feature phases.
     blockedPermissions: [

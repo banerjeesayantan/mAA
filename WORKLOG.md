@@ -90,3 +90,33 @@ Pushed 64 files (commit 6dcfd7e) to the private repo banerjeesayantan/mAA using 
 **Decisions/open items for owner**: consent records cascade-delete with an agent (legal retention?); audit events lose agent link on delete; Postgres 15+ required.
 **External setup still required**: Supabase development project to run `supabase db push` and `supabase test db`; fresh GitHub token to push Phase 2.
 **Next**: Phase 3 (authentication) or, if you prefer, first apply Phase 2 to a real Supabase dev project and run the suite there.
+
+## 2026-12-12 — Phase 2 pushed to GitHub
+
+Pushed commit 913f264 (16 files) to banerjeesayantan/mAA on the owner's explicit instruction to reuse the token they had provided (same one-off-header method; no trace of the token in .git, verified). The owner should delete that token.
+
+## 2026-12-12 — Phase 3: Authentication (email + password, PKCE)
+
+**Created**
+
+- src/features/auth/{types,validation,errors,callbackParams,redirect,routeAccess,supabaseAuthService,AuthProvider}; src/features/profile/{profileService,AccountScreen}.
+- Screens: src/app/(auth)/{_layout,welcome,sign-in,sign-up,forgot-password}, src/app/reset-password, src/app/auth/callback, real src/app/(drawer)/account. Root layout rewritten with Stack.Protected guards.
+- Components: TextField, FormMessage, Checkbox, FormScreen, LoadingScreen; hooks/useCooldown.
+- Tests: tests/auth/* (9 files) + tests/helpers/fakeAuthService.tsx; added 4 guards to tests/repoGuards.test.ts.
+- docs/16_PHASE3_AUTHENTICATION.md. Modified: src/lib/supabase.ts (flowType pkce), app.config.ts (allowBackup false), src/app/_layout.tsx, welcome screen (replaces placeholder).
+- No new dependencies.
+
+**Verified (actual results)**
+
+- npm run check (prettier, eslint, tsc, jest): exit 0, 15 suites, 236 tests passing (final run).
+- Real-router tests (expo-router testing library on the real src/app tree, real root layout, provider, service and guards; only the Supabase SDK, config and the drawer layout are faked): 11 passing, incl. signed-out redirect to Welcome, protected deep links, recovery lock, full link -> reset -> app flow.
+- Mutation check: 9 deliberate auth weakenings, 9 caught (recovery opens app, callback accepts any code, sign-up reveals existing account, unknown account distinguishable, password visible, code exchanged twice, app routes unprotected, sign-out defaults to all devices, server text leaks). One run first showed "missed"; the cause was my script mis-parsing jest output, not a test gap (direct run failed as expected).
+- expo export (android) succeeds, 5.3 MB; bundle has no server-only secret names and no token-like strings; redirect string and pkce present.
+- expo prebuild manifest: familymemory scheme intent filter present; CAMERA, RECORD_AUDIO, storage and overlay permissions removed; allowBackup false. (The https entry is a <queries> declaration, not a link-claiming filter.)
+- Database suite not re-run this phase (no SQL changed).
+
+**Problems found while building (fixed)**: signed-out landing on Sign in instead of Welcome; Linking.createURL unsuitable for a fixed allow-listed redirect; recovery lock depended on a screen; Android backup enabled. Also my own test-writing errors (async handler deadlock in a double-press test; jest.fn generics; React-compiler lint on setState in effect).
+
+**NOT verified**: everything that needs a Supabase project, email delivery, or a device (see docs/16). **Unfinished by design**: consent recording, Terms/Privacy text, MFA, social login, account deletion/export, App Links.
+**Setup still required**: Supabase dev project and dashboard checklist (docs/16), SMTP provider (needs approval), real Android package ID.
+**Next**: apply Phases 2-3 to a real Supabase dev project and verify there (recommended), or Phase 4 (agent creation Edge Functions).

@@ -1,11 +1,9 @@
-import { PlaceholderNotice } from '@/components/PlaceholderNotice';
+import { useMemo } from 'react';
+import { AccountScreen } from '@/features/profile/AccountScreen';
+import { createProfileService } from '@/features/profile/profileService';
+import { getSupabase } from '@/lib/supabase';
 
-export default function AccountScreen() {
-  return (
-    <PlaceholderNotice
-      title="Account"
-      phase={3}
-      description="Profile and security arrive in phase 3. Subscription and billing arrive in phase 11."
-    />
-  );
+export default function AccountRoute() {
+  const profileService = useMemo(() => createProfileService(getSupabase()), []);
+  return <AccountScreen profileService={profileService} />;
 }

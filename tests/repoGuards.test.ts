@@ -79,6 +79,38 @@ describe('repository guards', () => {
     expect(cfg).toContain('android.permission.CAMERA');
   });
 
+  it('never logs from app code (auth objects and tokens must not reach logs)', () => {
+    const offenders = srcFiles
+      .filter((f) => /\bconsole\.(log|info|debug|warn|error|trace)\b/.test(read(f)))
+      .map((f) => relative(root, f));
+    expect(offenders).toEqual([]);
+  });
+
+  it('creates the Supabase client in exactly one module', () => {
+    const offenders = srcFiles
+      .filter(
+        (f) =>
+          /\bcreateClient\s*\(/.test(read(f)) &&
+          relative(root, f) !== join('src', 'lib', 'supabase.ts'),
+      )
+      .map((f) => relative(root, f));
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps the privileged-key detector but never a service-role key in app code', () => {
+    const offenders = srcFiles
+      .filter(
+        (f) =>
+          /service_role/.test(read(f)) && relative(root, f) !== join('src', 'config', 'env.ts'),
+      )
+      .map((f) => relative(root, f));
+    expect(offenders).toEqual([]);
+  });
+
+  it('disables Android backup so session files are never copied off the device', () => {
+    expect(read(join(root, 'app.config.ts'))).toContain('allowBackup: false');
+  });
+
   it('does not request audio or camera at runtime in phase 1', () => {
     const offenders = srcFiles
       .filter((f) => /expo-camera|expo-av|expo-audio|requestPermissionsAsync/.test(read(f)))

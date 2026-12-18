@@ -20,6 +20,8 @@ export function getSupabase(): SupabaseClient {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // PKCE: email links carry a one-time code that only this device can redeem.
+      flowType: 'pkce',
     },
   });
   return client;
