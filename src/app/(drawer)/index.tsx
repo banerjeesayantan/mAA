@@ -3,22 +3,55 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AvatarStage } from '@/components/AvatarStage';
 import { Button } from '@/components/Button';
 import { Composer } from '@/components/Composer';
+import { LoadingScreen } from '@/components/LoadingScreen';
+import { useAgents } from '@/features/agents/AgentsProvider';
 import { color, space, type as typography } from '@/theme';
 
-/** Main companion screen skeleton. No agent exists yet, so the empty state invites creating one. */
+/** Main companion screen. The avatar and conversation arrive in later phases. */
 export default function CompanionScreen() {
   const router = useRouter();
+  const { phase, selected, refresh } = useAgents();
+  if (phase === 'loading') return <LoadingScreen />;
+
   return (
     <View style={styles.screen}>
       <View style={styles.stage}>
         <AvatarStage />
-        <Text style={styles.title} accessibilityRole="header">
-          No companion yet
-        </Text>
-        <Text style={styles.body}>
-          Not implemented yet. Creating a companion arrives in phase 4.
-        </Text>
-        <Button label="Add agent" onPress={() => router.push('/agent/new')} />
+        {phase === 'error' ? (
+          <>
+            <Text style={styles.title} accessibilityRole="header">
+              Could not load your companions
+            </Text>
+            <Button label="Try again" onPress={() => void refresh()} />
+          </>
+        ) : selected ? (
+          <>
+            <Text style={styles.title} accessibilityRole="header">
+              {selected.name}
+            </Text>
+            {selected.status === 'paused' ? (
+              <Text style={styles.paused}>
+                Paused. Resume this companion from its details to talk to it.
+              </Text>
+            ) : null}
+            <Text style={styles.body}>
+              Not implemented yet. Conversation and the animated companion arrive in later phases.
+            </Text>
+            <Button
+              label="Companion details"
+              variant="secondary"
+              onPress={() => router.push(`/agent/${selected.id}/view`)}
+            />
+          </>
+        ) : (
+          <>
+            <Text style={styles.title} accessibilityRole="header">
+              No companion yet
+            </Text>
+            <Text style={styles.body}>Create your first companion to begin.</Text>
+            <Button label="Add agent" onPress={() => router.push('/agent/new')} />
+          </>
+        )}
       </View>
       <Composer />
     </View>
@@ -36,4 +69,5 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.heading, color: color.text },
   body: { ...typography.body, color: color.textMuted, textAlign: 'center' },
+  paused: { ...typography.label, color: color.warning, textAlign: 'center' },
 });

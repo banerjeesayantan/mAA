@@ -32,7 +32,7 @@ done
 
 # Re-apply every migration a second time to prove they are safe to re-run where intended.
 if [ "${FMC_SKIP_IDEMPOTENCY:-0}" != "1" ]; then
-  for f in "$ROOT"/supabase/migrations/000[23]_*.sql; do
+  for f in "$ROOT"/supabase/migrations/000[234]_*.sql; do
     echo "re-applying $(basename "$f") (idempotency check)"
     run "$f"
   done
@@ -40,3 +40,6 @@ fi
 
 export PGOPTIONS="-c search_path=public,extensions"
 pg_prove --ext .sql -d "$DB" -v "$ROOT/supabase/tests/database"
+
+# Real concurrency (separate connections, committed data) on the same scratch database.
+bash "$ROOT/scripts/db-concurrency-test.sh" "$DB"

@@ -47,3 +47,7 @@ For every agent endpoint:
 ## Error format
 
 Return stable machine-readable error codes and safe human-readable messages. Never reveal whether another user's agent exists.
+
+## Phase 4 implementation notes
+
+See `docs/17_PHASE4_AGENT_LIFECYCLE.md`. Implemented: `agents-create` (POST), `agents-update` (PATCH, includes pause/resume), `agents-delete` (POST, starts a two-step deletion; returns 202). Reads (`agents-list`, `agents-get`) are served by RLS-protected table reads instead of functions. All functions reject unknown fields, take the user only from the verified token, and return `{ error: { code, message } }` with codes `unauthorized`, `invalid_input`, `not_found`, `agent_limit_reached`, `agent_unavailable`, `payload_too_large`, `unsupported_media_type`, `method_not_allowed`, `internal_error`.

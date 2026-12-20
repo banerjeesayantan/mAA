@@ -120,3 +120,32 @@ Pushed commit 913f264 (16 files) to banerjeesayantan/mAA on the owner's explicit
 **NOT verified**: everything that needs a Supabase project, email delivery, or a device (see docs/16). **Unfinished by design**: consent recording, Terms/Privacy text, MFA, social login, account deletion/export, App Links.
 **Setup still required**: Supabase dev project and dashboard checklist (docs/16), SMTP provider (needs approval), real Android package ID.
 **Next**: apply Phases 2-3 to a real Supabase dev project and verify there (recommended), or Phase 4 (agent creation Edge Functions).
+
+## 2026-12-12 — Phase 3 pushed to GitHub
+
+Pushed ff09644 (40 files) on the owner's instruction (same one-off header method; no token trace in .git). Owner should delete the token.
+
+## 2026-12-12 — Phase 4: agent creation and management
+
+**Created**
+
+- supabase/migrations/0004_agent_lifecycle.sql; supabase/tests/database/06_agent_lifecycle.test.sql (91 assertions); scripts/db-concurrency-test.sh (run by scripts/db-test.sh).
+- supabase/functions/{deno.json, _shared/agentApi.ts, _shared/runtime.ts, agents-create|agents-update|agents-delete/index.ts}.
+- src/features/agents/{types,errors,languages,supabaseAgentsApi,AgentsProvider,LanguageChoice}; src/components/ChoiceRow; screens agent/new, agent/[agentId]/view and edit (real), DrawerContent (real list + menu), (drawer)/index (selected companion); root layout wiring.
+- Tests: tests/functions/agentApi, tests/agents/{supabaseAgentsApi,AgentsProvider,screens}, tests/helpers/fakeAgents, navigation additions; updated 01_schema_and_grants for the new function surface; removed obsolete Phase 1 placeholder tests.
+- Docs: docs/17_PHASE4_AGENT_LIFECYCLE.md; note appended to docs/10_API_CONTRACTS.md. Tooling: Deno installed in the sandbox only (not a repo dependency) to type-check the functions.
+- No new npm dependencies.
+
+**Verified (actual results)**
+
+- npm run check: exit 0, 19 suites, 354 tests.
+- scripts/db-test.sh: 6 suites, 532 assertions pass; migrations re-apply; concurrency test PASS (plus-plan 24 parallel: 3 OK/21 U0001; free 24 parallel: 1 OK/23 U0001).
+- Removing the profile row lock: free user ended with 2 agents (limit 1), concurrency test FAILED as it should; restored.
+- deno check and deno lint clean (5 files); handler smoke run under Deno: 201/401/400.
+- Mutation checks, all caught: DB (paused not counted, client execute grant, finalize skips erased-files check, update ignores ownership, deletion leaves files/jobs, audit stores name) = 6/6; handler (body smuggling, DB error text leaks, body read before auth) = 3/3; app (delete without typed name, no per-user reset, deleting agent selectable, prototype-key lookup) = 4/4. Two of these first showed as MISSED, exposing weak tests; strengthened and re-run.
+- Android export builds (5.35 MB), no server secret names, secrets scan clean.
+
+**Bugs found by tests (fixed):** text[] || literal in agent_update; prototype-key lookups (client and handler); two weak tests (above).
+**NOT verified:** deployed Edge Functions, real SDK/PostgREST behaviour, real device; file-erasure worker (Phase 12) does not exist so deleted companions stay in "Being deleted"; create is not idempotent.
+**Decisions needed:** free tier and real plan limits (seeded free=1, family_plus=3 as placeholders), deletion grace period, guardian step for child audiences.
+**Next:** Phase 5 (upload init, private storage, signed URLs, quotas), ideally after applying Phases 2 to 4 to a real Supabase dev project.

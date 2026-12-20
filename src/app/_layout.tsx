@@ -1,10 +1,13 @@
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ConfigGate } from '@/components/ConfigGate';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { configResult } from '@/config';
+import { AgentsProvider } from '@/features/agents/AgentsProvider';
+import { createSupabaseAgentsApi } from '@/features/agents/supabaseAgentsApi';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { resolveRouteAccess } from '@/features/auth/routeAccess';
 import { createSupabaseAuthService } from '@/features/auth/supabaseAuthService';
@@ -54,9 +57,12 @@ function RootNavigator() {
 
 function AuthenticatedRoot() {
   const service = useMemo(() => createSupabaseAuthService(getSupabase().auth), []);
+  const agentsApi = useMemo(() => createSupabaseAgentsApi(getSupabase()), []);
   return (
     <AuthProvider service={service}>
-      <RootNavigator />
+      <AgentsProvider api={agentsApi} storage={AsyncStorage}>
+        <RootNavigator />
+      </AgentsProvider>
     </AuthProvider>
   );
 }

@@ -1,6 +1,6 @@
 -- Structural security guarantees: RLS everywhere, minimal grants, locked-down functions.
 begin;
-select plan(63);
+select plan(77);
 
 -- Every table that exists in `public`, so a new table without RLS/policy review fails here.
 select tables_are('public', array[
@@ -8,13 +8,25 @@ select tables_are('public', array[
   'agent_training_jobs','agent_training_results','agent_memories','agent_memory_sources',
   'agent_memory_embeddings','agent_knowledge_versions','agent_knowledge_version_memories',
   'agent_permissions','guardian_settings','subscriptions','subscription_events','usage_counters',
-  'consent_records','audit_events'], 'public contains exactly the expected tables');
+  'consent_records','audit_events','plan_limits'], 'public contains exactly the expected tables');
 
 select is((select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace
            and c.relkind in ('r','p') and not c.relrowsecurity), 0::bigint,
           'row level security is enabled on every public table');
 
-select functions_are('public', array[]::name[], 'no functions are exposed in the public schema');
+select functions_are('public', array['agent_create','agent_update','agent_request_deletion','agent_finalize_deletion'],
+  'public contains only the reviewed service-only lifecycle functions');
+select is((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+           and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))),
+          0::bigint, 'no client role can execute any public function');
+select is((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+           and has_function_privilege('service_role', p.oid, 'EXECUTE')),
+          4::bigint, 'service_role can execute all four lifecycle functions');
+select is((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and not p.prosecdef),
+          0::bigint, 'every public function is SECURITY DEFINER with a fixed search_path');
+select is((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+           and not ('search_path=""' = any (coalesce(p.proconfig, '{}')))), 0::bigint,
+          'every public function pins an empty search_path');
 select is((select n.nspname::text from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'vector'),
           'extensions', 'pgvector lives outside public');
 select is((select n.nspname::text from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgcrypto'),
@@ -52,7 +64,7 @@ select is((select count(*) from pg_class c join pg_attribute a on a.attrelid = c
 select is(has_any_column_privilege('authenticated', ('public.' || t)::regclass, 'SELECT'), false,
           t || ' is server-only (no client SELECT)')
 from unnest(array['agent_memory_embeddings','agent_training_results','agent_knowledge_version_memories',
-                  'subscriptions','subscription_events','usage_counters','consent_records','audit_events']) t;
+                  'subscriptions','subscription_events','usage_counters','consent_records','audit_events','plan_limits']) t;
 
 select is((select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
            and not has_table_privilege('service_role', c.oid, 'SELECT,INSERT,UPDATE,DELETE')),
@@ -70,7 +82,8 @@ select is(has_function_privilege('anon', 'private.owns_agent(uuid)', 'EXECUTE'),
 select is(has_function_privilege(r, f, 'EXECUTE'), false, r || ' cannot execute ' || f)
 from unnest(array['anon','authenticated']) r
 cross join unnest(array['private.touch_updated_at()','private.forbid_column_change()','private.check_media_path()',
-                        'private.guard_version_memories()','private.init_agent_defaults()','private.handle_new_user()']) f;
+                        'private.guard_version_memories()','private.init_agent_defaults()','private.handle_new_user()',
+                        'private.plan_for_user(uuid)','private.clean_agent_name(text)','private.check_language(text)','private.check_avatar_key(text)']) f;
 
 -- Policy inventory: exact set per table, all TO authenticated, none unconditional.
 select is((select coalesce(array_agg(policyname::text order by policyname), '{}') from pg_policies
@@ -95,7 +108,8 @@ from (values
   ('subscription_events', array[]::text[]),
   ('usage_counters', array[]::text[]),
   ('consent_records', array[]::text[]),
-  ('audit_events', array[]::text[])
+  ('audit_events', array[]::text[]),
+  ('plan_limits', array[]::text[])
 ) as v(tbl, expected);
 
 select is((select count(*) from pg_policies where schemaname = 'public' and roles <> array['authenticated']::name[]),

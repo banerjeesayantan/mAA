@@ -13,6 +13,9 @@ jest.setTimeout(60000);
 // v4). Routes, the root layout, guards, provider and service are all real. Drawer visuals and
 // gestures are therefore NOT covered here and need a device.
 /* eslint-disable @typescript-eslint/no-require-imports */
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('expo-router/drawer', () => {
   const { Slot } = require('expo-router');
   function Drawer() {
@@ -31,6 +34,7 @@ const mockAuth = {
   callback: null as ((e: AuthChangeEvent, s: Session | null) => void) | null,
   exchange: jest.fn(),
   updateUser: jest.fn(),
+  agents: [] as unknown[],
 };
 jest.mock('@/config', () => ({
   configResult: {
@@ -60,9 +64,15 @@ jest.mock('@/lib/supabase', () => ({
       startAutoRefresh: jest.fn().mockResolvedValue(undefined),
       stopAutoRefresh: jest.fn().mockResolvedValue(undefined),
     },
-    from: jest.fn(() => ({
-      select: () => ({ maybeSingle: async () => ({ data: { display_name: 'Sam' }, error: null }) }),
-    })),
+    from: (table: string) =>
+      table === 'agents'
+        ? { select: () => ({ order: async () => ({ data: mockAuth.agents, error: null }) }) }
+        : {
+            select: () => ({
+              maybeSingle: async () => ({ data: { display_name: 'Sam' }, error: null }),
+            }),
+          },
+    functions: { invoke: jest.fn() },
   }),
 }));
 
@@ -76,6 +86,7 @@ const APP = join(process.cwd(), 'src', 'app');
 beforeEach(() => {
   mockAuth.session = null;
   mockAuth.callback = null;
+  mockAuth.agents = [];
   mockAuth.exchange = jest.fn().mockResolvedValue({ data: {}, error: null });
   mockAuth.updateUser = jest.fn().mockResolvedValue({ data: {}, error: null });
 });
@@ -175,5 +186,51 @@ describe('route guards in the real router', () => {
     });
     expect(await screen.findByText('No companion yet')).toBeTruthy();
     expect(screen.queryByText('We could not use that link')).toBeNull();
+  });
+
+  describe('with companions', () => {
+    const MINE = '3f2b8c1e-5d4a-4b6c-9e7f-0a1b2c3d4e5f';
+    const row = {
+      id: MINE,
+      name: 'Mum',
+      status: 'active',
+      avatar_key: null,
+      created_at: '2026-01-01',
+      agent_settings: [{ language_code: 'hi' }],
+    };
+
+    it("shows the signed-in user's companion on the main screen", async () => {
+      mockAuth.session = session;
+      mockAuth.agents = [row];
+      await renderRouter(APP, { initialUrl: '/' });
+      expect(await screen.findByText('Mum')).toBeTruthy();
+      expect(screen.queryByText('No companion yet')).toBeNull();
+    });
+
+    it('opens details for an own companion by deep link', async () => {
+      mockAuth.session = session;
+      mockAuth.agents = [row];
+      await renderRouter(APP, { initialUrl: `/agent/${MINE}/view` });
+      expect(await screen.findByText(/never shared with your other companions/)).toBeTruthy();
+      expect(screen.getByText('हिन्दी (Hindi)')).toBeTruthy();
+    });
+
+    it('shows "not found" for a deep link to an id that is not the user\'s', async () => {
+      mockAuth.session = session;
+      mockAuth.agents = [row];
+      await renderRouter(APP, { initialUrl: '/agent/99999999-9999-4999-8999-999999999999/view' });
+      expect(await screen.findByText('Companion not found')).toBeTruthy();
+      expect(screen.queryByText('Mum')).toBeNull();
+    });
+
+    it('does not show companions after signing out', async () => {
+      mockAuth.session = session;
+      mockAuth.agents = [row];
+      await renderRouter(APP, { initialUrl: '/' });
+      await screen.findByText('Mum');
+      await fire('SIGNED_OUT', null);
+      expect(await screen.findByText('Create an account')).toBeTruthy();
+      expect(screen.queryByText('Mum')).toBeNull();
+    });
   });
 });
